@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Quiz System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@300;400;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --navy: #2f3448;    /* deep navy */
+      --bluegray: #bac7cf; /* light blue-gray */
+      --beige: #e8dcc1;    /* warm beige */
+      --offwhite: #f7f7e6; /* cream/off-white */
+      --gold: #bfa86a;     /* subtle gold accent */
+      --card-bg: rgba(255,255,255,0.95);
+      --glass: rgba(255,255,255,0.6);
+      --bg-image: url('palette.jpg'); /* use uploaded palette image */
+    }
+
+    /* Calming background using the provided palette. If you later add the image file, set --bg-image via inline style or CSS. */
+    body {
+      background-image: var(--bg-image), radial-gradient(1200px 600px at 10% 30%, rgba(47,52,72,0.12), transparent 20%), radial-gradient(900px 450px at 90% 70%, rgba(232,220,193,0.08), transparent 20%), linear-gradient(180deg,var(--offwhite),var(--bluegray));
+      background-blend-mode: overlay, overlay, normal;
+      background-size: cover;
+      -webkit-font-smoothing:antialiased;
+      font-family: 'Merriweather', Georgia, serif;
+      min-height:100vh;
+      margin:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:2rem;
+      color: #0f172a;
+    }
+
+    /* Subtle, slow animations to avoid pressure */
+    @keyframes floatSmall {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+      100% { transform: translateY(0); }
+    }
+
+    @keyframes fadeInSlow {
+      0% { opacity: 0; transform: translateY(6px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .quiz-box { animation: floatSmall 8s ease-in-out infinite; color: var(--navy); display:flex; flex-direction:column; align-items:center; text-align:center; width:100%; max-width:720px; }
+
+    .option {
+      transition: transform 220ms ease, box-shadow 220ms ease, background-color 220ms ease, border-color 220ms ease;
+      animation: fadeInSlow 380ms ease both;
+      background: var(--offwhite);
+      border: 1px solid rgba(47,52,72,0.06);
+      color: var(--navy);
+      box-shadow: 0 6px 18px rgba(47,52,72,0.04);
+      width:100%;
+      max-width:640px;
+      margin:0 auto;
+      text-align:left;
+    }
+    .option:hover, .option:focus {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 30px rgba(47,52,72,0.08);
+      outline: none;
+    }
+    .correct { background-color: var(--navy) !important; color: var(--offwhite); border-color: rgba(191,168,106,0.12); }
+    .wrong { background-color: rgba(220,80,80,0.9) !important; color: #fff; }
+
+    .progress-bar { background: rgba(47,52,72,0.04); border-radius:9999px; }
+    .progress-fill { background: linear-gradient(90deg, var(--navy), var(--gold)); }
+
+    .sidebar { transition: transform 280ms cubic-bezier(.2,.9,.2,1), opacity 200ms; }
+    .sidebar-hidden { transform: translateX(-100%); opacity:0; }
+    .sidebar-visible { transform: translateX(0); opacity:1; }
+
+    .title-gradient { background: linear-gradient(90deg,var(--navy), var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+    /* Luxury heading style (Cormorant Garamond) */
+    .luxury-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      text-align: center;
+      /* responsive sizing, approximates the 100px from your sample */
+      /* made slightly smaller for better layout */
+      font-size: clamp(1.8rem, 4.5vw, 3.8rem);
+      line-height: 0.9;
+      color: var(--navy);
+      -webkit-font-smoothing:antialiased;
+      text-shadow: 0 6px 18px rgba(47,52,72,0.08);
+    }
+
+    .start-button {
+      background: var(--navy);
+      color: var(--offwhite);
+      border: 1px solid rgba(191,168,106,0.14);
+      padding:1rem 1.75rem; font-size:1.125rem; border-radius:1rem;
+      box-shadow: 0 12px 36px rgba(47,52,72,0.08);
+      transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms, background 160ms;
+    }
+    .start-button:hover { transform: translateY(-6px); box-shadow: 0 20px 44px rgba(47,52,72,0.12); background: linear-gradient(90deg,var(--navy), #344059); }
+
+    /* Relaxed mode badge */
+    .relax-toggle { display:flex; align-items:center; gap:0.5rem; margin-top:1rem; color:rgba(15,23,42,0.8); }
+    .relax-toggle input { width:1.1rem; height:1.1rem; }
+
+    /* Calmer card look */
+    .card { background: linear-gradient(180deg, rgba(247,247,230,0.95), rgba(232,220,193,0.95)); border-radius:1rem; backdrop-filter: blur(4px); border:1px solid rgba(47,52,72,0.04); width:100%; }
+
+    /* Accessibility helpers */
+    .option[tabindex] { outline: none; }
+
+    /* Center timer text inside the quiz container */
+    .timer { text-align: center; }
+
+    /* Sidebar adjustments to match old-money cream/navy look (dashboard-style left panel) */
+    #sidebar {
+      background: linear-gradient(180deg, rgba(247,247,230,0.98), rgba(232,220,193,0.98));
+      color:var(--navy);
+      border-right:1px solid rgba(47,52,72,0.04);
+      position: fixed;
+      left: 24px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 260px;
+      padding: 1.25rem;
+      border-radius: 12px;
+      box-shadow: 0 18px 40px rgba(15,23,42,0.18);
+      z-index: 60;
+      height: auto;
+      max-height: calc(100vh - 80px);
+      overflow: auto;
+    }
+    #sidebar h2 { color: var(--navy); }
+    #toggleSidebar { background: transparent; border:1px solid rgba(47,52,72,0.08); color:var(--navy); }
+
+    /* Responsive adjustments */
+    @media (max-width: 900px) {
+      .luxury-title { font-size: clamp(1.6rem, 8vw, 3rem); }
+      .quiz-box { padding: 1.25rem; max-width: 100%; }
+      .card { padding: 1rem; }
+      .start-button { width: 100%; }
+      #sidebar { position: fixed; left: 0; top: 0; transform: translateX(-110%); transition: transform 200ms ease; z-index:60; }
+      .sidebar-visible#sidebar { transform: translateX(0); }
+      #toggleSidebar { display:inline-block; }
+    }
+
+    @media (max-width: 480px) {
+      .luxury-title { font-size: clamp(1.2rem, 10vw, 2rem); }
+      .option { font-size: 0.95rem; padding: 0.8rem; }
+      .progress-fill { height:6px; }
+    }
+    .center-viewport { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1100px, 95vw); z-index: 20; transition: left 220ms ease, width 220ms ease; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 overflow-hidden">
+  <div id="sidebar" class="sidebar sidebar-visible fixed md:static top-0 left-0 w-64 bg-slate-800/95 backdrop-blur-lg p-4 rounded-r-2xl shadow-[0_10px_30px_rgba(0,0,0,0.7)] h-full md:h-auto transform-style preserve-3d z-10">
+    <h2 class="text-xl font-bold text-white mb-4">Score Tracker</h2>
+    <button id="toggleSidebar" class="md:hidden bg-slate-700 text-white px-2 py-1 rounded-lg mb-4">Toggle Sidebar</button>
+    <ul id="scoreList" class="text-gray-200 space-y-2"></ul>
+  </div>
+  <div class="center-viewport">
+  <div class="flex w-full max-w-5xl justify-center items-center mx-auto">
+      <div class="flex-1 flex flex-col items-center">
+      <header class="text-center mb-8">
+        <h1 class="luxury-title title-gradient">ONLINE QUIZ SYSTEM</h1>
+      </header>
+      <div id="startScreen" class="flex flex-col items-center justify-center w-full max-w-lg card p-8">
+        <h3 class="text-lg text-slate-800 mb-4">Welcome — take your time. This quiz is relaxed by default.</h3>
+        <button id="startButton" class="start-button text-white text-xl font-bold rounded-xl">Start Quiz</button>
+        <label class="relax-toggle">
+          <input id="relaxToggle" type="checkbox" checked />
+          <span>Relaxed mode (no timer)</span>
+        </label>
+      </div>
+      <div id="quizContainer" class="quiz-box card p-6 md:p-8 w-full max-w-lg hidden">
+        <div class="progress-bar w-full rounded-full h-3 mb-6 shadow-inner">
+          <div id="progress" class="progress-fill h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <h2 id="question" class="text-xl md:text-2xl font-semibold mb-6"></h2>
+        <div id="options" class="space-y-3"></div>
+        <div class="timer text-slate-700 mt-6 text-lg font-medium" id="timer"></div>
+        <div class="score text-slate-900 mt-4 text-lg font-bold" id="score"></div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script>
+    // BST Node and Tree implementation
+    class BSTNode {
+      constructor(id, data) {
+        this.id = id;
+        this.data = data;
+        this.left = null;
+        this.right = null;
+      }
+    }
+
+    class BST {
+      constructor() {
+        this.root = null;
+        this.size = 0;
+      }
+
+      insert(id, data) {
+        this.root = this._insert(this.root, id, data);
+        this.size++;
+      }
+
+      _insert(node, id, data) {    //to insert questions
+        if (!node) return new BSTNode(id, data);
+        if (id < node.id) node.left = this._insert(node.left, id, data);
+        else node.right = this._insert(node.right, id, data);
+        return node;
+      }
+
+      get(id) {  //to retrive them by id
+        let current = this.root;
+        while (current) {
+          if (id === current.id) return current.data;
+          if (id < current.id) current = current.left;
+          else current = current.right;
+        }
+        return null;
+      }
+
+      getSize() {     //to tract the numeber of questions
+        return this.size;
+      }
+
+      getInOrder() {
+        const result = [];
+        this._inOrder(this.root, result);
+        return result;
+      }
+
+      _inOrder(node, result) {
+        if (node) {
+          this._inOrder(node.left, result);
+          result.push({ id: node.id, data: node.data });
+          this._inOrder(node.right, result);
+        }
+      }
+    }
+
+    // Initialize quiz as a BST
+    const quiz = new BST();
+    const questions = [
+      { question: "What is the time complexity of inserting an element into a sorted array (after shifting elements)?", options: ["O(1)", "O(log n)", "O(n)", "O(n^2)"], correct: "C" },
+      { question: "Which data structure is used to implement a LIFO (Last In, First Out) mechanism?", options: ["Queue", "Stack", "Binary Tree", "Linked List"], correct: "B" },
+      { question: "In a binary search tree, where is the smallest element located?", options: ["Root node", "Rightmost node", "Leftmost node", "Middle node"], correct: "C" },
+      { question: "What is the space complexity of a recursive factorial function (excluding the return value)?", options: ["O(1)", "O(n)", "O(n^2)", "O(log n)"], correct: "B" },
+      { question: "What is the best-case time complexity of QuickSort?", options: ["O(n)", "O(n log n)", "O(n^2)", "O(log n)"], correct: "B" },
+      { question: "Which data structure is best suited for implementing a priority queue?", options: ["Array", "Linked List", "Heap", "Stack"], correct: "C" },
+      { question: "What is the time complexity of searching in a balanced binary search tree?", options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"], correct: "B" },
+      { question: "Which algorithm is used to find the shortest path in a weighted graph?", options: ["Breadth-First Search", "Depth-First Search", "Dijkstra's Algorithm", "Merge Sort"], correct: "C" },
+    ];
+
+    questions.forEach((q, idx) => quiz.insert(idx + 1, q));
+
+    let current = 0;
+    let score = 0;
+    let timeLeft = 15;
+    let timerInterval;
+    let questionScores = [];
+
+    const questionEl = document.getElementById("question");
+    const optionsEl = document.getElementById("options");
+    const timerEl = document.getElementById("timer");
+    const scoreEl = document.getElementById("score");
+    const progressEl = document.getElementById("progress");
+    const scoreListEl = document.getElementById("scoreList");
+    const sidebarEl = document.getElementById("sidebar");
+    const toggleSidebarBtn = document.getElementById("toggleSidebar");
+    const startButton = document.getElementById("startButton");
+    const startScreen = document.getElementById("startScreen");
+    const quizContainer = document.getElementById("quizContainer");
+    const relaxToggle = document.getElementById("relaxToggle");
+
+    let relaxedMode = true;
+
+    function startQuiz() {
+      // Read current toggle value so users can change mode before starting
+      relaxedMode = relaxToggle ? relaxToggle.checked : true;
+      startScreen.classList.add("hidden");
+      quizContainer.classList.remove("hidden");
+      // small focus cue
+      setTimeout(() => { startButton.blur(); }, 50);
+      loadQuestion();
+    }
+
+    function updateProgress() {
+      const progress = ((current + 1) / quiz.getSize()) * 100;
+      progressEl.style.width = `${progress}%`;
+    }
+    
+    function updateScoreList() {
+      scoreListEl.innerHTML = "";
+      questionScores.forEach((result, idx) => {
+        const li = document.createElement("li");
+        li.className = "text-sm p-2 rounded bg-gray-800";
+        li.textContent = `Q${idx + 1}: ${result ? "Correct ✅" : "Incorrect ❌"}`;
+        scoreListEl.appendChild(li);
+      });
+      sidebarEl.classList.add("sidebar-visible");
+      sidebarEl.classList.remove("sidebar-hidden");
+    }
+
+    function loadQuestion() {
+      clearInterval(timerInterval);
+      const q = quiz.get(current + 1);
+      // relaxed mode: no ticking timer; otherwise give gentle longer time
+      const maxTime = relaxedMode ? 0 : 20;
+      timeLeft = maxTime;
+
+      questionEl.textContent = `Q${current + 1}: ${q.question}`;
+      optionsEl.innerHTML = "";
+      scoreEl.textContent = "";
+      updateProgress();
+
+      q.options.forEach((opt, idx) => {
+        const option = document.createElement("div");
+        option.className = "option p-4 rounded-lg cursor-pointer";
+        option.style.background = "rgba(255,255,255,0.02)";
+        option.style.color = "#0f172a";
+        option.style.animationDelay = `${idx * 0.06}s`;
+        option.textContent = String.fromCharCode(65 + idx) + ". " + opt;
+        option.setAttribute('tabindex', 0);
+        option.onclick = () => checkAnswer(String.fromCharCode(65 + idx));
+        option.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); option.click(); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); const next = option.nextElementSibling; if(next) next.focus(); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); const prev = option.previousElementSibling; if(prev) prev.focus(); }
+        };
+        optionsEl.appendChild(option);
+      });
+
+      // timer behavior
+      if (relaxedMode) {
+        timerEl.textContent = `Relaxed mode — take your time.`;
+      } else {
+        // show countdown and a small progress bar inside timerEl
+        timerEl.innerHTML = `Time left: <span id="timeLeftText">${timeLeft}s</span> <div style="height:6px;background:rgba(15,23,42,0.06);border-radius:9999px;margin-top:6px;"><div id=\"timerBar\" style=\"height:6px;background:linear-gradient(90deg, var(--navy), var(--beige));width:100%;border-radius:9999px;transition:width 500ms linear;\"></div></div>`;
+        const timeText = document.getElementById('timeLeftText');
+        const timerBar = document.getElementById('timerBar');
+        timerInterval = setInterval(() => {
+          timeLeft--;
+          if (timeLeft >= 0) {
+            if (timeText) timeText.textContent = timeLeft + 's';
+            if (timerBar) timerBar.style.width = `${(timeLeft / maxTime) * 100}%`;
+          }
+          if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            questionScores.push(false);
+            scoreEl.textContent = `Time's up! Correct: ${quiz.get(current + 1).correct}`;
+            optionsEl.querySelectorAll('.option').forEach(opt => { opt.style.opacity = '0.6'; opt.style.pointerEvents = 'none'; });
+            updateScoreList();
+            setTimeout(nextQuestion, 1200);
+          }
+        }, 1000);
+      }
+    }
+
+    function checkAnswer(ans) {
+      clearInterval(timerInterval);
+      const correct = quiz.get(current + 1).correct;
+      const options = optionsEl.querySelectorAll('.option');
+      options.forEach((opt, idx) => {
+        opt.style.opacity = '0.6';
+        opt.style.pointerEvents = 'none';
+        if (String.fromCharCode(65 + idx) === correct) opt.classList.add('correct');
+        if (String.fromCharCode(65 + idx) === ans && ans !== correct) opt.classList.add('wrong');
+      });
+
+      if (ans === correct) {
+        score++;
+        questionScores.push(true);
+        scoreEl.textContent = 'Correct! 🎉';
+      } else {
+        questionScores.push(false);
+        scoreEl.textContent = `Wrong! Correct: ${correct}`;
+      }
+      updateScoreList();
+      setTimeout(nextQuestion, 1200);
+    }
+
+    function nextQuestion() {
+      current++;
+      if (current < quiz.getSize()) {
+        loadQuestion();
+      } else {
+        questionEl.textContent = "Quiz Over!";
+        optionsEl.innerHTML = "";
+        timerEl.textContent = "";
+        scoreEl.textContent = `Final Score: ${score} / ${quiz.getSize()}`;
+        progressEl.style.width = "100%";
+        scoreEl.classList.add("text-2xl", "text-slate-700", "pulse");
+      }
+    }
+
+    toggleSidebarBtn.addEventListener("click", () => {
+      sidebarEl.classList.toggle("sidebar-hidden");
+      sidebarEl.classList.toggle("sidebar-visible");
+      // Re-center content after sidebar toggles
+      centerContent();
+    });
+
+    startButton.addEventListener("click", startQuiz);
+
+    // Centering helper: when sidebar is visible, center between sidebar right edge and viewport right edge
+    function centerContent() {
+      const centerEl = document.querySelector('.center-viewport');
+      if (!centerEl) return;
+      const vw = window.innerWidth;
+      const sidebarVisible = sidebarEl.classList.contains('sidebar-visible');
+      // default center
+      let leftPx = vw / 2;
+      // reset inline width so calculations are consistent
+      centerEl.style.width = '';
+      centerEl.style.maxWidth = '';
+
+      if (sidebarVisible) {
+        const sbRect = sidebarEl.getBoundingClientRect();
+        const sbWidth = sbRect.width || 0;
+        // compute center point taking the left panel into account
+        leftPx = (vw + sbWidth) / 2;
+        // shrink available width so the center panel doesn't overlap the sidebar
+        const gap = 48; // extra spacing between sidebar and center content
+        const available = Math.max(320, vw - sbWidth - gap);
+        centerEl.style.width = available + 'px';
+        centerEl.style.maxWidth = '1100px';
+      } else {
+        // restore default max width when sidebar hidden
+        centerEl.style.width = '';
+        centerEl.style.maxWidth = '';
+      }
+
+      centerEl.style.left = leftPx + 'px';
+    }
+
+    // Run on load and resize
+    window.addEventListener('load', centerContent);
+    window.addEventListener('resize', centerContent);
+  </script>
+</body>
+</html>
